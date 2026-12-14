@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Depth Anything V2 — 3D Deep Learning Studio</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script type="module" crossorigin src="/assets/index-C-MuXGjm.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CSWpSPQe.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">3D</div>
+          <div>
+            <h1>Depth Anything V2</h1>
+            <p class="subtitle">Monocular Depth Estimation · Vision Transformer (DINOv2 + DPT)</p>
+          </div>
+        </div>
+        <div class="status-cluster">
+          <span id="timing-badge" class="pill pill-muted" hidden>— ms</span>
+          <span id="status-badge" class="pill pill-loading">Loading model…</span>
+        </div>
+      </header>
+
+      <main class="stage-wrap">
+        <section class="viewport-card" id="dropzone">
+          <div class="viewport-toolbar">
+            <div class="segmented" role="tablist" aria-label="View mode">
+              <button class="seg-btn active" data-mode="3d" role="tab" aria-selected="true">3D Interactive</button>
+              <button class="seg-btn" data-mode="depth" role="tab" aria-selected="false">Depth Map</button>
+              <button class="seg-btn" data-mode="split" role="tab" aria-selected="false">Original vs Depth</button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="download-btn" class="ghost-btn" disabled title="Save colorized depth map as PNG">
+                Download Depth PNG
+              </button>
+              <label for="upload" class="primary-btn">
+                Upload Photo
+                <input id="upload" type="file" accept="image/*" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="stage" id="stage">
+            <div id="view-3d" class="view-panel active">
+              <div id="container" class="three-host"></div>
+              <div class="hint-chip">Drag to rotate · Scroll to zoom · Right-click to pan</div>
+              <div class="controls-dock" id="controls-dock">
+                <label class="slider-group">
+                  <span>Depth</span>
+                  <input id="depth-slider" type="range" min="0" max="1.2" step="0.02" value="0.65" />
+                  <strong id="depth-val">0.65</strong>
+                </label>
+                <div class="dock-divider"></div>
+                <button id="sway-btn" class="dock-btn active" type="button">Auto-Motion: ON</button>
+                <button id="wire-btn" class="dock-btn" type="button">Mesh</button>
+                <button id="reset-btn" class="dock-btn" type="button">Reset View</button>
+              </div>
+            </div>
+
+            <div id="view-depth" class="view-panel">
+              <div class="depth-single-wrap">
+                <canvas id="depth-color-canvas"></canvas>
+                <div class="depth-legend">
+                  <span>Far</span>
+                  <div class="legend-bar"></div>
+                  <span>Near</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="view-split" class="view-panel">
+              <div class="split-grid">
+                <figure class="split-card">
+                  <figcaption>Input · 2D RGB Image</figcaption>
+                  <img id="orig-preview" alt="Original input image" />
+                </figure>
+                <figure class="split-card">
+                  <figcaption>Output · Predicted Depth Map (Inferno)</figcaption>
+                  <canvas id="depth-split-canvas"></canvas>
+                </figure>
+              </div>
+            </div>
+
+            <div id="loading-overlay" class="loading-overlay">
+              <div class="spinner"></div>
+              <p id="loading-text">Loading Depth Anything V2 (26 MB ONNX)…</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="samples-bar">
+          <div class="samples-header">
+            <h2>Sample Scenes</h2>
+            <span class="samples-note">Click any image or drag &amp; drop your own photo above</span>
+          </div>
+          <div id="samples-grid" class="samples-grid"></div>
+        </section>
+
+        <footer class="pipeline-bar">
+          <div class="pipe-step"><strong>1. Input</strong><span>2D RGB Photo</span></div>
+          <span class="pipe-arrow">→</span>
+          <div class="pipe-step"><strong>2. Backbone</strong><span>DINOv2 ViT-Small</span></div>
+          <span class="pipe-arrow">→</span>
+          <div class="pipe-step"><strong>3. Decoder</strong><span>DPT Dense Head</span></div>
+          <span class="pipe-arrow">→</span>
+          <div class="pipe-step"><strong>4. Output</strong><span>Depth Map + 3D Mesh</span></div>
+        </footer>
+      </main>
+    </div>
+
+  </body>
+</html>
