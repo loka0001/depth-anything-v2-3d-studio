@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Turn a photo into a 3D depth scene with Depth Anything V2, running entirely in your browser." />
     <title>Depth Anything V2 — 3D Deep Learning Studio</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <script type="module" crossorigin src="/assets/index-C-MuXGjm.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-CSWpSPQe.css">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script type="module" crossorigin src="./assets/index-ByD-2B5a.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BXKrdIs_.css">
   </head>
   <body>
     <div class="app-shell">
@@ -20,7 +21,7 @@
         </div>
         <div class="status-cluster">
           <span id="timing-badge" class="pill pill-muted" hidden>— ms</span>
-          <span id="status-badge" class="pill pill-loading">Loading model…</span>
+          <span id="status-badge" class="pill pill-loading" role="status">Loading model…</span>
         </div>
       </header>
 
@@ -38,9 +39,14 @@
               </button>
               <label for="upload" class="primary-btn">
                 Upload Photo
-                <input id="upload" type="file" accept="image/*" hidden />
+                <input id="upload" class="visually-hidden" type="file" accept="image/*" />
               </label>
             </div>
+          </div>
+
+          <div id="error-banner" class="error-banner" role="alert" hidden>
+            <span id="error-text"></span>
+            <button id="error-close" type="button" aria-label="Dismiss message">×</button>
           </div>
 
           <div class="stage" id="stage">
@@ -86,7 +92,7 @@
 
             <div id="loading-overlay" class="loading-overlay">
               <div class="spinner"></div>
-              <p id="loading-text">Loading Depth Anything V2 (26 MB ONNX)…</p>
+              <p id="loading-text">Loading the model (26 MB)…</p>
             </div>
           </div>
         </section>

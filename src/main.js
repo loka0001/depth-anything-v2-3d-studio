@@ -5,16 +5,18 @@ import { env, pipeline, RawImage } from "@huggingface/transformers";
 // Use local bundled quantized Depth Anything V2 weights & WASM runtime (100% offline)
 env.allowLocalModels = true;
 env.allowRemoteModels = false;
-env.localModelPath = "/models/";
-env.backends.onnx.wasm.wasmPaths = "/wasm/";
+// Resolve bundled files against the page, so they load from a sub-path too.
+const assetUrl = (path) => new URL(path, document.baseURI).href;
+env.localModelPath = assetUrl("models/");
+env.backends.onnx.wasm.wasmPaths = assetUrl("wasm/");
 
 const SAMPLES = [
-  { id: "street", label: "Neon Street", url: "/samples/street.jpg" },
-  { id: "arch", label: "Venice Canal", url: "/samples/arch.jpg" },
-  { id: "cat", label: "Cat Portrait", url: "/samples/cat.jpg" },
-  { id: "bridge", label: "Pier Bridge", url: "/samples/bridge.jpg" },
-  { id: "samoyed", label: "Samoyed", url: "/samples/samoyed.jpg" },
-  { id: "guitar", label: "Acoustic Guitar", url: "/samples/guitar.jpg" },
+  { id: "street", label: "Neon Street", url: "samples/street.jpg" },
+  { id: "arch", label: "Venice Canal", url: "samples/arch.jpg" },
+  { id: "cat", label: "Cat Portrait", url: "samples/cat.jpg" },
+  { id: "bridge", label: "Pier Bridge", url: "samples/bridge.jpg" },
+  { id: "samoyed", label: "Samoyed", url: "samples/samoyed.jpg" },
+  { id: "guitar", label: "Acoustic Guitar", url: "samples/guitar.jpg" },
 ];
 
 const DEFAULT_SCALE = 0.65;
@@ -38,6 +40,9 @@ const depthColorCanvas = document.getElementById("depth-color-canvas");
 const depthSplitCanvas = document.getElementById("depth-split-canvas");
 const origPreview = document.getElementById("orig-preview");
 const segButtons = document.querySelectorAll(".seg-btn");
+const errorBanner = document.getElementById("error-banner");
+const errorText = document.getElementById("error-text");
+document.getElementById("error-close").addEventListener("click", () => showMessage(""));
 const viewPanels = {
   "3d": document.getElementById("view-3d"),
   depth: document.getElementById("view-depth"),
@@ -51,6 +56,7 @@ let wireframeMode = false;
 let currentScale = DEFAULT_SCALE;
 let currentName = "street";
 let isBusy = false;
+let pending = null; // newest request made while a prediction was running
 const depthCache = new Map();
 
 // Inferno-like colormap LUT (256 RGB stops) for vivid depth visualization
@@ -118,10 +124,7 @@ function renderSampleButtons() {
     btn.dataset.sample = s.id;
     btn.type = "button";
     btn.innerHTML = `<img src="${s.url}" alt="${s.label}" loading="lazy" /><span>${s.label}</span>`;
-    btn.addEventListener("click", () => {
-      if (isBusy) return;
-      selectSample(s);
-    });
+    btn.addEventListener("click", () => selectSample(s));
     samplesGrid.append(btn);
   }
 }
@@ -215,9 +218,11 @@ function setupScene(url, w, h) {
 
   imageContainer.append(canvas);
 
+  let dispTex = null;
   const api = {
     setDisplacementMap(depthCanvas) {
-      const dispTex = new THREE.CanvasTexture(depthCanvas);
+      dispTex?.dispose();
+      dispTex = new THREE.CanvasTexture(depthCanvas);
       material.displacementMap = dispTex;
       material.needsUpdate = true;
     },
@@ -244,6 +249,7 @@ function setupScene(url, w, h) {
       geometry.dispose();
       material.dispose();
       texture.dispose();
+      dispTex?.dispose();
       renderer.dispose();
     },
   };
@@ -252,8 +258,18 @@ function setupScene(url, w, h) {
   return api;
 }
 
+function showMessage(text) {
+  errorText.textContent = text;
+  errorBanner.hidden = !text;
+}
+
 async function predict(url, name = "custom") {
-  if (!depthEstimator || isBusy) return;
+  if (!depthEstimator) return;
+  if (isBusy) {
+    pending = [url, name];
+    return;
+  }
+  showMessage("");
   isBusy = true;
   currentName = name;
   setStatus("Estimating depth…", false);
@@ -288,10 +304,16 @@ async function predict(url, name = "custom") {
     setStatus("Ready · Depth Anything V2", true);
   } catch (err) {
     console.error(err);
-    setStatus(`Error: ${err.message}`, false);
+    setStatus("Ready · Depth Anything V2", true);
+    showMessage("That image could not be processed. Try a JPG or PNG photo.");
   } finally {
     setLoading(false);
     isBusy = false;
+    if (pending) {
+      const [nextUrl, nextName] = pending;
+      pending = null;
+      predict(nextUrl, nextName);
+    }
   }
 }
 
@@ -350,7 +372,11 @@ downloadBtn.addEventListener("click", () => {
 
 // Upload & Drag-Drop
 function handleFile(file) {
-  if (!file || !file.type.startsWith("image/")) return;
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showMessage(`"${file.name}" is not an image. Choose a JPG or PNG photo.`);
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     markActiveSample("");
@@ -369,8 +395,9 @@ dropzone.addEventListener("dragover", (e) => {
   dropzone.classList.add("drag-over");
 });
 
-dropzone.addEventListener("dragleave", () => {
-  dropzone.classList.remove("drag-over");
+dropzone.addEventListener("dragleave", (e) => {
+  // Moving between child elements also fires dragleave.
+  if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove("drag-over");
 });
 
 dropzone.addEventListener("drop", (e) => {
@@ -380,17 +407,23 @@ dropzone.addEventListener("drop", (e) => {
 });
 
 // Init
+if (window.matchMedia("(pointer: coarse)").matches) {
+  document.querySelector(".hint-chip").textContent = "Drag to rotate · Pinch to zoom · Two fingers to pan";
+}
 renderSampleButtons();
 
 async function init() {
   setLoading(true, "Loading Depth Anything V2 (26 MB Quantized ONNX)…");
   setStatus("Loading model…", false);
   try {
-    depthEstimator = await pipeline(
-      "depth-estimation",
-      "onnx-community/depth-anything-v2-small",
-      { dtype: "q8" },
-    );
+    depthEstimator = await pipeline("depth-estimation", "onnx-community/depth-anything-v2-small", {
+      dtype: "q8",
+      progress_callback: (p) => {
+        if (p.status === "progress" && p.file.endsWith(".onnx")) {
+          setLoading(true, `Loading the model… ${Math.round(p.progress)}%`);
+        }
+      },
+    });
     setStatus("Ready · Depth Anything V2", true);
     selectSample(SAMPLES[0]);
   } catch (err) {
