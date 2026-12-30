@@ -1,25 +1,60 @@
-# Depth Anything V2 — 3D Deep Learning Studio
+# Depth Anything V2 3D Studio
 
-Interactive **Monocular Depth Estimation** demo powered by **Depth Anything V2 Small** (DINOv2 Vision Transformer + DPT Dense Decoder) running 100% locally and offline in the browser with **Transformers.js (ONNX Runtime Web)** and **Three.js**.
+[![build and deploy](https://github.com/loka0001/depth-anything-v2-3d-studio/actions/workflows/pages.yml/badge.svg)](https://github.com/loka0001/depth-anything-v2-3d-studio/actions/workflows/pages.yml)
 
-Based on the official Hugging Face example: `huggingface/transformers.js-examples/depth-anything`.
+Turn a photo into a 3D scene you can rotate. A depth model runs **in your browser**, so the photo never leaves your machine.
 
-## How to Run on Any Laptop (No Internet & No Installation Required)
+**[Try the live demo](https://loka0001.github.io/depth-anything-v2-3d-studio/)** (the first visit downloads about 50 MB of model and runtime)
 
-1. **Extract** `Depth-Anything-V2-3D.zip`.
-2. **Start the app:**
-   - **Windows:** Double-click `START-WINDOWS.bat`
-   - **macOS / Linux:** Run `./start-mac-linux.sh` (or `python3 serve.py`)
-3. Your browser opens automatically at **http://127.0.0.1:7870/** (Chrome, Edge, or Brave recommended).
+![A street photo shown as a rotatable 3D scene with depth controls](docs/screenshot.png)
 
-> Works with **Python 3** OR **Node.js** (uses built-in standard libraries only — zero `pip install` or `npm install` needed). All model weights (26 MB quantized ONNX), WASM runtime, and sample images are bundled inside `dist/`.
+![The same photo next to its predicted depth map](docs/depth-map.png)
 
-## Presentation Guide (الشرح السريع للشفوي)
+## Why
 
-- **الفكرة:** تحويل أي صورة 2D عادية لمشهد 3D تفاعلي وخريطة عمق (Depth Map) باستخدام التعلم العميق.
-- **المعمارية:** موديل **Depth Anything V2** (2024)، مبني على **Vision Transformer (DINOv2 ViT-Small)** كـ Encoder لاستخراج الملامح + **DPT (Dense Prediction Transformer)** كـ Decoder يتنبأ بعمق كل بكسل.
-- **خطوات الديمو:**
-  1. افتح التطبيق ولفّ صورة **Neon Street** بالماوس وحرّك شريط **Depth**.
-  2. اضغط زر **Mesh** لإظهار الشبكة ثلاثية الأبعاد الناتجة عن الموديل.
-  3. بدّل لتبويب **Original vs Depth** لإظهار خريطة العمق (الأصفر قريب، البنفسجي/الأسود بعيد).
-  4. جرّب **Venice Canal** أو **Cat Portrait** أو ارفع صورة جديدة بـ **Upload Photo**.
+Depth from a single image powers background blur, AR placement and 3D photo effects. This shows it working with no server, no API key and no upload.
+
+## Run it offline
+
+Download the repository (**Code → Download ZIP**) and extract it. The built app, the model and the sample photos are in `dist/`, so there is nothing to install beyond Python 3 or Node.js.
+
+- **Windows:** double-click `START-WINDOWS.bat`
+- **macOS / Linux:** `./start-mac-linux.sh`
+
+It opens `http://127.0.0.1:7870/`.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Photo] --> B[Depth Anything V2 Small<br/>8-bit ONNX, Transformers.js]
+  B --> C[Depth map]
+  C --> D[Displaced mesh<br/>Three.js]
+  C --> E[Colour map + PNG download]
+```
+
+The model predicts relative depth, not distances in metres. The 3D view pushes a flat mesh forward by that depth, so it looks best from small angles. How long a photo takes depends on the device.
+
+## Develop
+
+Node.js 22 or later.
+
+```bash
+npm ci
+npm run dev      # development server
+npm run build    # rebuilds dist/index.html and dist/assets/
+```
+
+If `sharp` fails to install because of a system `libvips`, use `SHARP_IGNORE_GLOBAL_LIBVIPS=1 npm ci`. The browser app does not use it.
+
+```
+src/          app source
+dist/         committed offline build, model, WASM runtime, samples
+serve.py      local server (serve.mjs is the Node equivalent)
+```
+
+CI builds from source and publishes `dist/` to GitHub Pages. There are no automated tests of the UI.
+
+## License and credits
+
+The code is [MIT](LICENSE). The bundled [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) weights are Apache-2.0. The sample photos are third-party and are not covered by the MIT license. Based on the Transformers.js depth-anything example by Hugging Face.
